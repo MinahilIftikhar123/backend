@@ -3,7 +3,6 @@ const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 require('dotenv').config();
 const { getPool } = require('./config/database');
-const { initializeDatabase } = require('./config/initDb');
 const swaggerSpec = require('./config/swagger');
 const userRoutes = require('./routes/userRoutes');
 
@@ -23,9 +22,6 @@ const initializeApp = async () => {
   try {
     await getPool();
     console.log('Database connection established');
-
-    // Initialize database schema
-    await initializeDatabase();
 
     // Routes
     app.use('/api/users', userRoutes);

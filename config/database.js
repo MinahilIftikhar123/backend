@@ -2,9 +2,9 @@ const sql = require('mssql');
 require('dotenv').config();
 
 const config = {
-  server: process.env.DB_SERVER,
-  database: process.env.DB_NAME,
-  port: parseInt(process.env.DB_PORT) || 1433,
+  server: 'WIN-E42ON4FFTEE',
+  database: 'crypto_db',
+  port: 1433,
   authentication: {
     type: 'ntlm',
     options: {
@@ -13,9 +13,14 @@ const config = {
   },
   connectionTimeout: 15000,
   requestTimeout: 30000,
+  pool: {
+    min: 1,
+    max: 10
+  },
   options: {
-    encrypt: false,
-    trustServerCertificate: true
+    encrypt: true,
+    trustServerCertificate: true,
+    integratedSecurity: true
   }
 };
 
@@ -23,7 +28,7 @@ const config = {
 let pool = null;
 
 const getPool = async () => {
-  if (pool) {
+  if (pool && !pool.closing) {
     return pool;
   }
 
@@ -38,9 +43,26 @@ const getPool = async () => {
     console.log('Connected to SQL Server Database');
     return pool;
   } catch (err) {
-    console.error('Error connecting to SQL Server:', err);
+    console.error('Error connecting to SQL Server:', err.message);
     process.exit(1);
   }
 };
 
-module.exports = { getPool, sql };
+const executeQuery = async (query, inputs = {}) => {
+  try {
+    const pool = await getPool();
+    const request = pool.request();
+    
+    for (const [key, value] of Object.entries(inputs)) {
+      request.input(key, value);
+    }
+    
+    const result = await request.query(query);
+    return result;
+  } catch (err) {
+    console.error('Error executing query:', err);
+    throw err;
+  }
+};
+
+module.exports = { getPool, sql, executeQuery, config };
