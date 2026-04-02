@@ -2,26 +2,16 @@ const sql = require('mssql');
 require('dotenv').config();
 
 const config = {
-  server: 'WIN-E42ON4FFTEE',
-  database: 'crypto_db',
-  port: 1433,
-  authentication: {
-    type: 'ntlm',
+    server: process.env.DB_SERVER,
+    database: process.env.DB_NAME,
+
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+
     options: {
-      domain: ''
-    }
-  },
-  connectionTimeout: 15000,
-  requestTimeout: 30000,
-  pool: {
-    min: 1,
-    max: 10
-  },
-  options: {
-    encrypt: true,
-    trustServerCertificate: true,
-    integratedSecurity: true
-  }
+        encrypt: process.env.DB_ENCRYPT === 'true' || false,
+        trustServerCertificate: true
+    },
 };
 
 // Connection pool
@@ -43,7 +33,7 @@ const getPool = async () => {
     console.log('Connected to SQL Server Database');
     return pool;
   } catch (err) {
-    console.error('Error connecting to SQL Server:', err.message);
+    console.error('Error connecting to SQL Server:', err);
     process.exit(1);
   }
 };
