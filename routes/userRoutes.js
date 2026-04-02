@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  loginUser,
   createUser,
   getAllUsers,
   getUserById,
@@ -138,6 +139,7 @@ const {
  */
 
 // CRUD endpoints
+router.post('/login', loginUser);       // Login user
 router.post('/', createUser);           // Create user
 router.get('/', getAllUsers);           // Get all users
 router.get('/:id', getUserById);        // Get user by ID

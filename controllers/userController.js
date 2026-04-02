@@ -1,5 +1,49 @@
-const bcrypt = require('bcryptjs');
 const { getPool, sql } = require('../config/database');
+
+// Login user
+const loginUser = async (req, res) => {
+  try {
+    const { user_name, password } = req.body;
+
+    if (!user_name || !password) {
+      return res.status(400).json({
+        error: 'user_name and password are required'
+      });
+    }
+
+    const pool = await getPool();
+    const request = pool.request();
+
+    const query = 'SELECT id, user_name, password, created_by, created_dt FROM users WHERE user_name = @user_name';
+    request.input('user_name', sql.VarChar, user_name);
+
+    const result = await request.query(query);
+
+    if (result.recordset.length === 0) {
+      return res.status(401).json({ error: 'Invalid user_name or password' });
+    }
+
+    const user = result.recordset[0];
+
+    // Compare passwords (plain text)
+    if (password !== user.password) {
+      return res.status(401).json({ error: 'Invalid user_name or password' });
+    }
+
+    res.status(200).json({
+      message: 'Login successful',
+      user: {
+        id: user.id,
+        user_name: user.user_name,
+        created_by: user.created_by,
+        created_dt: user.created_dt
+      }
+    });
+  } catch (err) {
+    console.error('Error during login:', err);
+    res.status(500).json({ error: 'Failed to login' });
+  }
+};
 
 // Create a new user
 const createUser = async (req, res) => {
@@ -12,9 +56,6 @@ const createUser = async (req, res) => {
       });
     }
 
-    // Hash the password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
     const pool = await getPool();
     const request = pool.request();
 
@@ -25,7 +66,7 @@ const createUser = async (req, res) => {
     `;
 
     request.input('user_name', sql.VarChar, user_name);
-    request.input('password', sql.VarChar, hashedPassword);
+    request.input('password', sql.VarChar, password);
     request.input('created_by', sql.VarChar, created_by);
 
     const result = await request.query(query);
@@ -127,9 +168,8 @@ const updateUser = async (req, res) => {
     }
 
     if (password) {
-      const hashedPassword = await bcrypt.hash(password, 10);
       updates.push('password = @password');
-      request.input('password', sql.VarChar, hashedPassword);
+      request.input('password', sql.VarChar, password);
     }
 
     if (created_by) {
@@ -194,6 +234,7 @@ const deleteUser = async (req, res) => {
 };
 
 module.exports = {
+  loginUser,
   createUser,
   getAllUsers,
   getUserById,
