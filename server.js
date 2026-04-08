@@ -5,6 +5,7 @@ require('dotenv').config();
 const { getPool } = require('./config/database');
 const swaggerSpec = require('./config/swagger');
 const userRoutes = require('./routes/userRoutes');
+const transactionRoutes = require('./routes/transactionRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,6 +26,7 @@ const initializeApp = async () => {
 
     // Routes
     app.use('/api/users', userRoutes);
+    app.use('/api/transactions', transactionRoutes);
 
     // Root endpoint - Welcome and API docs link
     app.get('/', (req, res) => {
