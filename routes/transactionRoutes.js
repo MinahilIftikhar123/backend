@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const {
   buyCoins,
-  sellCoins
+  sellCoins,
+  getTransactionHistory
 } = require('../controllers/transactionController');
 
 /**
@@ -120,5 +121,6 @@ router.post('/buy', buyCoins);
  *         description: Internal server error
  */
 router.post('/sell', sellCoins);
+router.get('/:user_id', getTransactionHistory);
 
 module.exports = router;

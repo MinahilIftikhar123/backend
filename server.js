@@ -6,6 +6,7 @@ const { getPool } = require('./config/database');
 const swaggerSpec = require('./config/swagger');
 const userRoutes = require('./routes/userRoutes');
 const transactionRoutes = require('./routes/transactionRoutes');
+const walletRoutes = require('./routes/walletRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -27,6 +28,7 @@ const initializeApp = async () => {
     // Routes
     app.use('/api/users', userRoutes);
     app.use('/api/transactions', transactionRoutes);
+    app.use('/api/wallets', walletRoutes);
 
     // Root endpoint - Welcome and API docs link
     app.get('/', (req, res) => {
