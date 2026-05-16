@@ -6,6 +6,13 @@ const {
   getTransactionHistory
 } = require('../controllers/transactionController');
 
+const {
+  buyCoins: ethereumBuyCoins,
+  sellCoins: ethereumSellCoins,
+  getTransactionStatus,
+  getWalletInfo
+} = require('../controllers/ethereumTransactionController');
+
 /**
  * @swagger
  * /api/transactions/buy:
@@ -120,6 +127,12 @@ router.post('/buy', buyCoins);
  *       500:
  *         description: Internal server error
  */
+// Ethereum blockchain endpoints
+router.post('/ethereum/buy', ethereumBuyCoins);
+router.post('/ethereum/sell', ethereumSellCoins);
+router.get('/ethereum/status/:txHash', getTransactionStatus);
+router.get('/ethereum/wallet-info', getWalletInfo);
+
 router.post('/sell', sellCoins);
 router.get('/:user_id', getTransactionHistory);
 
