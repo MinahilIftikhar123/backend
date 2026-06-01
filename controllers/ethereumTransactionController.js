@@ -136,16 +136,19 @@ const getTransactionStatus = async (req, res) => {
 
 const getWalletInfo = async (req, res) => {
   try {
-    const address = ethersService.getWalletAddress();
-    const balance = await ethersService.getWalletBalance();
+    const account = await ethersService.getTestnetAccountInfo();
 
     return res.status(200).json({
       success: true,
       wallet: {
-        address: address,
-        balanceETH: balance,
-        network: 'Sepolia Testnet',
-        explorer: `https://sepolia.etherscan.io/address/${address}`
+        address: account.address,
+        balanceETH: account.balanceETH,
+        network: account.networkName || 'sepolia',
+        chainId: account.chainId,
+        explorer: account.explorerUrl,
+        fundedBy: account.fundedBy || null,
+        latestTransaction: account.latestTransaction || null,
+        source: account.source
       }
     });
 

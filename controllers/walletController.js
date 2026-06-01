@@ -1,4 +1,6 @@
 const { getPool, sql } = require('../config/database');
+const { chainId } = require('../config/ethersConfig');
+const ethersService = require('../services/ethersService');
 
 /**
  * Initialize wallet for a user (called on first login)
@@ -27,6 +29,8 @@ const { getPool, sql } = require('../config/database');
  *         description: Server error
  */
 const initializeWallet = async (req, res) => {
+  console.log("BODY RECEIVED:", req.body)
+
   try {
     const { user_id, initial_balance, created_by } = req.body;
 
@@ -91,6 +95,74 @@ const initializeWallet = async (req, res) => {
     res.status(500).json({ error: 'Failed to initialize wallet' });
   }
 };
+
+const connectWallet = async (req, res) => {
+  try {
+    const {
+      userId,
+      walletAddress,
+      chainId
+    } = req.body
+
+    if (!userId || !walletAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields'
+      })
+    }
+
+    const pool = await getPool();
+   const existingWallet = await pool.request()
+  .input('walletAddress', sql.VarChar, walletAddress)
+  .input('userId', sql.Int, userId)
+  .query(`
+    SELECT id
+    FROM users
+    WHERE wallet_address = @walletAddress
+    AND id != @userId
+  `)
+
+    // If wallet belongs to another user
+    if (
+      existingWallet.recordset.length > 0 &&
+      existingWallet.recordset[0].id !== userId
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Wallet already linked to another account'
+      })
+    }
+
+
+
+// update user's wallet info
+    await pool.request()
+      .input('userId', sql.Int, userId)
+      .input('walletAddress', sql.VarChar, walletAddress)
+      .input('chainId', sql.VarChar, chainId)
+      .query(`
+        UPDATE users
+        SET
+          wallet_address = @walletAddress,
+          chain_id = @chainId
+        WHERE id = @userId
+      `)
+
+    res.json({
+      success: true,
+      message: 'Wallet connected successfully'
+    })
+
+  } catch (err) {
+    console.error('Wallet connect error:', err)
+
+    res.status(500).json({
+      success: false,
+      message: 'Server error'
+    })
+  }
+}
+
 
 /**
  * Get wallet by user ID
@@ -403,6 +475,34 @@ const updateCryptoHolding = async (req, res) => {
  *       500:
  *         description: Server error
  */
+/**
+ * Get Sepolia testnet info for the backend hot wallet
+ * @swagger
+ * /api/wallets/testnet:
+ *   get:
+ *     summary: Get Sepolia testnet account info (backend wallet)
+ *     tags: [Wallet]
+ *     responses:
+ *       200:
+ *         description: Testnet account info retrieved successfully
+ *       500:
+ *         description: Server error
+ */
+const getSepoliaTestnetInfo = async (req, res) => {
+  try {
+    const data = await ethersService.getTestnetAccountInfo();
+
+    res.status(200).json({
+      success: true,
+      message: 'Sepolia testnet account info retrieved successfully',
+      data
+    });
+  } catch (err) {
+    console.error('Error retrieving Sepolia testnet info:', err);
+    res.status(500).json({ error: err.message || 'Failed to retrieve Sepolia testnet info' });
+  }
+};
+
 const deleteWallet = async (req, res) => {
   try {
     const { user_id } = req.params;
@@ -439,11 +539,90 @@ const deleteWallet = async (req, res) => {
     res.status(500).json({ error: 'Failed to delete wallet' });
   }
 };
+const axios = require('axios')
 
+const getBlockchainTransactions = async (req, res) => {
+  try {
+    let { address } = req.params
+
+    if (!address) {
+      return res.status(400).json({
+        success: false,
+        message: 'Address is required',
+      })
+    }
+
+    address = address.toLowerCase()
+
+    const response = await axios.get(
+      'https://api.etherscan.io/v2/api',
+      {
+        params: {
+          module: 'account',
+          action: 'txlist',
+          address,
+          startblock: 0,
+          endblock: 99999999,
+          sort: 'desc',
+          chainId: process.env.CHAIN_ID,
+          apikey: process.env.ETHERSCAN_API_KEY,
+        },
+      }
+    )
+
+    const txs = (response.data.result || []).map((tx) => {
+      const isIn =
+        tx.to?.toLowerCase() === address
+      const isOut =
+        tx.from?.toLowerCase() === address
+
+      return {
+        hash: tx.hash,
+        blockNumber: tx.blockNumber,
+        from: tx.from,
+        to: tx.to,
+        direction: isIn ? 'IN' : 'OUT',
+        amount: (tx.value / 1e18).toFixed(5),
+        gasFee: (
+          (tx.gasUsed * tx.gasPrice) / 1e18
+        ).toFixed(8),
+        timeStamp: tx.timeStamp,
+        age: timeAgo(tx.timeStamp * 1000),
+      }
+    })
+
+    return res.json({
+      success: true,
+      transactions: txs,
+    })
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message,
+    })
+  }
+}
+
+// helper
+function timeAgo(timestamp) {
+  const seconds = Math.floor(
+    (Date.now() - timestamp) / 1000
+  )
+
+  if (seconds < 60) return 'just now'
+  if (seconds < 3600)
+    return `${Math.floor(seconds / 60)} min ago`
+  if (seconds < 86400)
+    return `${Math.floor(seconds / 3600)} hours ago`
+  return `${Math.floor(seconds / 86400)} days ago`
+}
 module.exports = {
   initializeWallet,
   getWallet,
   updateFiatBalance,
   updateCryptoHolding,
-  deleteWallet
+  deleteWallet,
+  getSepoliaTestnetInfo,
+  connectWallet,
+  getBlockchainTransactions
 };

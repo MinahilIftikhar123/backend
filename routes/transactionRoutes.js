@@ -3,7 +3,8 @@ const router = express.Router();
 const {
   buyCoins,
   sellCoins,
-  getTransactionHistory
+  getTransactionHistory,
+  getSepoliaTransactionHistory
 } = require('../controllers/transactionController');
 
 const {
@@ -132,6 +133,29 @@ router.post('/ethereum/buy', ethereumBuyCoins);
 router.post('/ethereum/sell', ethereumSellCoins);
 router.get('/ethereum/status/:txHash', getTransactionStatus);
 router.get('/ethereum/wallet-info', getWalletInfo);
+
+/**
+ * @swagger
+ * /api/transactions/ethereum/history:
+ *   get:
+ *     summary: Get Sepolia transaction history (backend wallet, mapped to transactions entity)
+ *     tags: [Transactions]
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Transaction history retrieved successfully
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/ethereum/history', getSepoliaTransactionHistory);
 
 router.post('/sell', sellCoins);
 router.get('/:user_id', getTransactionHistory);

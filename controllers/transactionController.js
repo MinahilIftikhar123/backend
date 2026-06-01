@@ -1,6 +1,7 @@
 // transactionController.js - Handles buy and sell transactions with DB persistence
 
 const { getPool, sql } = require('../config/database');
+const ethersService = require('../services/ethersService');
 
 /**
  * Round numbers before storing them in wallet JSON / DECIMAL columns.
@@ -86,6 +87,47 @@ const recordTransaction = async (transaction, user_id, type, coin_symbol, quanti
     } catch (err) {
         console.error(`Error recording ${type} transaction:`, err);
         throw err;
+    }
+};
+
+/**
+ * Map Sepolia on-chain data to the existing transactions table / API shape.
+ * @param {object} chainTx - Mapped chain transaction from ethersService
+ * @returns {object}
+ */
+const mapSepoliaToTransactionEntity = (chainTx) => ({
+    id: chainTx.id,
+    type: chainTx.type,
+    coin_symbol: chainTx.coin_symbol,
+    quantity: chainTx.quantity,
+    fiat_amount: chainTx.fiat_amount,
+    fee: chainTx.fee,
+    currency: chainTx.currency,
+    price_at_transaction: chainTx.price_at_transaction,
+    transaction_status: chainTx.transaction_status,
+    created_dt: chainTx.created_dt
+});
+
+/**
+ * Get Sepolia testnet transaction history for the backend hot wallet
+ */
+const getSepoliaTransactionHistory = async (req, res) => {
+    try {
+        const limit = Math.min(parseInt(req.query.limit, 10) || 50, 100);
+        const offset = parseInt(req.query.offset, 10) || 0;
+
+        const { data, count, source } = await ethersService.getWalletTransactionHistory(limit, offset);
+        const mapped = data.map(mapSepoliaToTransactionEntity);
+
+        res.status(200).json({
+            message: 'Transaction history retrieved successfully',
+            count,
+            data: mapped,
+            source: source || 'sepolia'
+        });
+    } catch (err) {
+        console.error('Error retrieving Sepolia transaction history:', err);
+        res.status(500).json({ error: err.message || 'Failed to retrieve Sepolia transaction history' });
     }
 };
 
@@ -358,5 +400,7 @@ module.exports = {
     buyCoins,
     sellCoins,
     getTransactionHistory,
+    getSepoliaTransactionHistory,
+    mapSepoliaToTransactionEntity,
     recordTransaction
 };

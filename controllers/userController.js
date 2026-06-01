@@ -14,17 +14,14 @@ const loginUser = async (req, res) => {
     const pool = await getPool();
     const request = pool.request();
 
-    const query = 'SELECT id, user_name, password, created_by, created_dt FROM users WHERE user_name = @user_name';
+    const query = 'SELECT id, user_name, password, wallet_address , created_by, created_dt FROM users WHERE user_name = @user_name';
     request.input('user_name', sql.VarChar, user_name);
-
     const result = await request.query(query);
-
     if (result.recordset.length === 0) {
       return res.status(401).json({ error: 'Invalid user_name or password' });
     }
 
     const user = result.recordset[0];
-
     // Compare passwords (plain text)
     if (password !== user.password) {
       return res.status(401).json({ error: 'Invalid user_name or password' });
@@ -35,6 +32,7 @@ const loginUser = async (req, res) => {
       user: {
         id: user.id,
         user_name: user.user_name,
+        wallet_address: user.wallet_address,
         created_by: user.created_by,
         created_dt: user.created_dt
       }
@@ -90,7 +88,7 @@ const getAllUsers = async (req, res) => {
     const pool = await getPool();
     const request = pool.request();
 
-    const query = 'SELECT id, user_name, created_by, created_dt FROM users ORDER BY id DESC';
+    const query = 'SELECT id, user_name, wallet_address, created_by, created_dt FROM users ORDER BY id DESC';
     const result = await request.query(query);
 
     res.status(200).json({
@@ -116,7 +114,7 @@ const getUserById = async (req, res) => {
     const pool = await getPool();
     const request = pool.request();
 
-    const query = 'SELECT id, user_name, created_by, created_dt FROM users WHERE id = @id';
+    const query = 'SELECT id, user_name, wallet_address, created_by, created_dt FROM users WHERE id = @id';
     request.input('id', sql.Int, id);
 
     const result = await request.query(query);

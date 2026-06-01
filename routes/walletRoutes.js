@@ -5,9 +5,13 @@ const {
   getWallet,
   updateFiatBalance,
   updateCryptoHolding,
-  deleteWallet
+  deleteWallet,
+  getSepoliaTestnetInfo,
+  getBlockchainTransactions
 } = require('../controllers/walletController');
-
+const {
+  connectWallet
+} = require('../controllers/walletController')
 /**
  * @swagger
  * /api/wallets:
@@ -164,8 +168,24 @@ const {
  *         description: Internal server error
  */
 
+/**
+ * @swagger
+ * /api/wallets/testnet:
+ *   get:
+ *     summary: Get Sepolia testnet account info (backend wallet)
+ *     tags: [Wallet]
+ *     responses:
+ *       200:
+ *         description: Testnet account info retrieved successfully
+ *       500:
+ *         description: Internal server error
+ */
+
 // Wallet CRUD endpoints
 router.post('/', initializeWallet);                        // Initialize wallet
+router.post('/connect', connectWallet)                     // Conections
+router.get('/testnet', getSepoliaTestnetInfo);             // Sepolia backend wallet info
+router.get('/:address/blockchain-transactions', getBlockchainTransactions); // Get blockchain transactions for a wallet
 router.get('/:user_id', getWallet);                        // Get wallet by user ID
 router.put('/:user_id/fiat', updateFiatBalance);           // Update fiat balance
 router.put('/:user_id/crypto', updateCryptoHolding);       // Update crypto holding

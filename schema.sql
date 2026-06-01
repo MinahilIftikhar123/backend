@@ -5,6 +5,8 @@ BEGIN
         id INT PRIMARY KEY IDENTITY(1,1),
         user_name VARCHAR(100) NOT NULL,
         password VARCHAR(255) NOT NULL,
+        wallet_address VARCHAR(255) NULL,
+        chain_id VARCHAR(50) NULL,
         created_by VARCHAR(100) NOT NULL,
         created_dt DATETIME NOT NULL DEFAULT GETDATE()
     );

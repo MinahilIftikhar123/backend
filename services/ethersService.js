@@ -1,5 +1,6 @@
 ﻿const ethers = require('ethers');
-const { provider, wallet } = require('../config/ethersConfig');
+const { provider, wallet, chainId, networkName } = require('../config/ethersConfig');
+const etherscanService = require('./etherscanService');
 
 /**
  * EthersService - Handles all Ethereum blockchain operations
@@ -72,8 +73,12 @@ class EthersService {
         throw new Error('Invalid Ethereum address');
       }
 
-      const balanceWei = await provider.getBalance(walletAddress);
-      return ethers.formatEther(balanceWei);
+      try {
+        return await etherscanService.getBalance(walletAddress);
+      } catch {
+        const balanceWei = await provider.getBalance(walletAddress);
+        return ethers.formatEther(balanceWei);
+      }
     } catch (error) {
       throw new Error(`Failed to get balance: ${error.message}`);
     }
@@ -127,6 +132,100 @@ class EthersService {
    */
   async getWalletBalance() {
     return this.getBalance(wallet.address);
+  }
+
+  /**
+   * Map Etherscan txlist row to the existing transactions table shape.
+   */
+  mapEtherscanToTransactionEntity(etherscanTx) {
+    const walletAddress = wallet.address.toLowerCase();
+    const isOutgoing = etherscanTx.from.toLowerCase() === walletAddress;
+    const quantity = parseFloat(ethers.formatEther(etherscanTx.value));
+    const gasUsed = BigInt(etherscanTx.gasUsed || '0');
+    const gasPrice = BigInt(etherscanTx.gasPrice || '0');
+    const fee = parseFloat(ethers.formatEther(gasUsed * gasPrice));
+    const id = Number(BigInt(etherscanTx.hash) % 2147483647n);
+
+    let transaction_status = 'pending';
+    if (etherscanTx.txreceipt_status === '1' && etherscanTx.isError === '0') {
+      transaction_status = 'completed';
+    } else if (etherscanTx.txreceipt_status === '0' || etherscanTx.isError === '1') {
+      transaction_status = 'failed';
+    }
+
+    return {
+      id,
+      type: isOutgoing ? 'buy' : 'sell',
+      coin_symbol: 'eth',
+      quantity,
+      fiat_amount: 0,
+      fee,
+      currency: 'ETH',
+      price_at_transaction: quantity,
+      transaction_status,
+      created_dt: new Date(Number(etherscanTx.timeStamp) * 1000).toISOString(),
+      tx_hash: etherscanTx.hash,
+      explorer_url: `https://sepolia.etherscan.io/tx/${etherscanTx.hash}`
+    };
+  }
+
+  /**
+   * Fetch Sepolia transaction history via Etherscan (mapped to transactions entity).
+   */
+  async getWalletTransactionHistory(limit = 50, offset = 0) {
+    try {
+      const txs = await etherscanService.getTxList(wallet.address, limit, offset, 'desc');
+      const data = txs.map((tx) => this.mapEtherscanToTransactionEntity(tx));
+
+      return { data, count: data.length, source: etherscanService.getSource() };
+    } catch (error) {
+      throw new Error(`Failed to fetch Sepolia transaction history: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get Sepolia testnet info for the backend hot wallet (Etherscan + RPC fallback).
+   */
+  async getTestnetAccountInfo() {
+    const address = wallet.address;
+
+    try {
+      const account = await etherscanService.getAccountInfo(address);
+      return {
+        ...account,
+        networkName,
+        chainId: Number(chainId)
+      };
+    } catch (error) {
+      console.warn('Explorer API account info failed, falling back to RPC:', error.message);
+    }
+
+    try {
+      const expectedChainId = BigInt(chainId);
+      const [balanceETH, blockNumber, network] = await Promise.all([
+        provider.getBalance(address).then((wei) => ethers.formatEther(wei)),
+        provider.getBlockNumber(),
+        provider.getNetwork()
+      ]);
+
+      if (network.chainId !== expectedChainId) {
+        throw new Error(
+          `Chain ID mismatch: RPC reports ${network.chainId}, expected ${expectedChainId}`
+        );
+      }
+
+      return {
+        address,
+        balanceETH,
+        networkName,
+        chainId: Number(expectedChainId),
+        blockNumber,
+        explorerUrl: `https://sepolia.etherscan.io/address/${address}`,
+        source: 'rpc'
+      };
+    } catch (error) {
+      throw new Error(`Failed to get testnet account info: ${error.message}`);
+    }
   }
 }
 
